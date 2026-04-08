@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Researcher v2 Accuracy Dashboard - DoorDash Enrichment</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f6fa; color: #2d3436; }
+.header { background: linear-gradient(135deg, #0c0c0c, #2d3436); color: white; padding: 32px 40px; }
+.header h1 { font-size: 24px; font-weight: 600; }
+.header p { color: #b2bec3; margin-top: 6px; font-size: 14px; }
+.meta { display: flex; gap: 32px; margin-top: 16px; }
+.meta-item { font-size: 13px; color: #dfe6e9; }
+.meta-item span { color: white; font-weight: 600; }
+.container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+/* KPI Cards */
+.kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+.kpi { background: white; border-radius: 12px; padding: 20px 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.kpi-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: #636e72; margin-bottom: 4px; }
+.kpi-value { font-size: 32px; font-weight: 700; }
+.kpi-sub { font-size: 12px; color: #b2bec3; margin-top: 2px; }
+.kpi-green .kpi-value { color: #00b894; }
+.kpi-yellow .kpi-value { color: #fdcb6e; }
+.kpi-red .kpi-value { color: #d63031; }
+.kpi-blue .kpi-value { color: #0984e3; }
+
+/* Charts */
+.charts-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 24px; }
+.card { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.card h2 { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+
+/* Table */
+.table-card { margin-bottom: 24px; }
+.table-card table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table-card th { background: #f5f6fa; padding: 10px 14px; text-align: left; font-weight: 600; border-bottom: 2px solid #dfe6e9; position: sticky; top: 0; cursor: pointer; user-select: none; }
+.table-card th:hover { background: #dfe6e9; }
+.table-card td { padding: 10px 14px; border-bottom: 1px solid #f0f0f0; }
+.table-card tr:hover td { background: #f8f9fa; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+.badge-green { background: #e6fff7; color: #00b894; }
+.badge-yellow { background: #fff8e1; color: #e17055; }
+.badge-red { background: #ffe8e8; color: #d63031; }
+.badge-gray { background: #f0f0f0; color: #636e72; }
+.bar-cell { display: flex; align-items: center; gap: 8px; }
+.bar-bg { flex: 1; height: 8px; background: #f0f0f0; border-radius: 4px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+.bar-pct { font-size: 12px; font-weight: 600; min-width: 48px; text-align: right; }
+
+/* Issue breakdown */
+.issue-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+.issue-card { background: white; border-radius: 12px; padding: 20px 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-left: 4px solid; }
+.issue-card.missing { border-color: #fdcb6e; }
+.issue-card.incorrect { border-color: #d63031; }
+.issue-card h3 { font-size: 14px; margin-bottom: 10px; }
+.issue-item { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; border-bottom: 1px solid #f5f6fa; }
+.issue-item:last-child { border-bottom: none; }
+.issue-count { font-weight: 600; }
+
+/* Tier labels */
+.tier-section { margin-bottom: 24px; }
+.tier-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.tier-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+/* Footer */
+.footer { text-align: center; padding: 24px; color: #b2bec3; font-size: 12px; }
+
+/* Filter */
+.filter-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+.filter-btn { padding: 6px 14px; border: 1px solid #dfe6e9; border-radius: 20px; background: white; cursor: pointer; font-size: 12px; transition: all 0.2s; }
+.filter-btn:hover, .filter-btn.active { background: #2d3436; color: white; border-color: #2d3436; }
+
+@media (max-width: 768px) {
+  .kpi-row { grid-template-columns: repeat(2, 1fr); }
+  .charts-row { grid-template-columns: 1fr; }
+  .issue-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Researcher v2 Accuracy Dashboard</h1>
+  <p>DoorDash Enrichment - Comparison against 248 Manual QA (Final Deliverable)</p>
+  <div class="meta">
+    <div class="meta-item">Date: <span>April 8, 2026</span></div>
+    <div class="meta-item">Total Records: <span>998</span></div>
+    <div class="meta-item">Matched: <span>909 (91.1%)</span></div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- KPI Row -->
+  <div class="kpi-row">
+    <div class="kpi kpi-blue">
+      <div class="kpi-label">Records Delivered</div>
+      <div class="kpi-value">998</div>
+      <div class="kpi-sub">Final deliverable to DoorDash</div>
+    </div>
+    <div class="kpi kpi-green">
+      <div class="kpi-label">v2 Matched</div>
+      <div class="kpi-value">909</div>
+      <div class="kpi-sub">91.1% record coverage</div>
+    </div>
+    <div class="kpi kpi-red">
+      <div class="kpi-label">No v2 Record</div>
+      <div class="kpi-value">89</div>
+      <div class="kpi-sub">8.9% missing from v2</div>
+    </div>
+    <div class="kpi kpi-yellow">
+      <div class="kpi-label">Fields Tracked</div>
+      <div class="kpi-value">20</div>
+      <div class="kpi-sub">Enrichment fields compared</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-row">
+    <div class="card">
+      <h2>Match Rate by Field</h2>
+      <div style="height:420px"><canvas id="matchChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Reliability Tiers</h2>
+      <div style="height:420px"><canvas id="tierChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Issue Breakdown -->
+  <div class="issue-grid">
+    <div class="issue-card missing">
+      <h3>Top Missing Data (v2 left empty)</h3>
+      <div class="issue-item"><span>Has Gift Cards</span><span class="issue-count">909</span></div>
+      <div class="issue-item"><span>Emails</span><span class="issue-count">414</span></div>
+      <div class="issue-item"><span>Pickup Providers</span><span class="issue-count">295</span></div>
+      <div class="issue-item"><span>Delivery Providers</span><span class="issue-count">291</span></div>
+      <div class="issue-item"><span>Has Loyalty</span><span class="issue-count">164</span></div>
+      <div class="issue-item"><span>Owner Names</span><span class="issue-count">136</span></div>
+    </div>
+    <div class="issue-card incorrect">
+      <h3>Top Incorrect Data (v2 disagrees with QA)</h3>
+      <div class="issue-item"><span>Emails</span><span class="issue-count">244</span></div>
+      <div class="issue-item"><span>Has Loyalty</span><span class="issue-count">134</span></div>
+      <div class="issue-item"><span>POS Provider</span><span class="issue-count">112</span></div>
+      <div class="issue-item"><span>Owner Names</span><span class="issue-count">84</span></div>
+      <div class="issue-item"><span>Pickup Providers</span><span class="issue-count">81</span></div>
+      <div class="issue-item"><span>Is Franchise</span><span class="issue-count">63</span></div>
+    </div>
+  </div>
+
+  <!-- Detailed Table -->
+  <div class="card table-card">
+    <h2>Detailed Field Accuracy (909 matched records)</h2>
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="filterTable('all')">All Fields</button>
+      <button class="filter-btn" onclick="filterTable('high')">High (95%+)</button>
+      <button class="filter-btn" onclick="filterTable('moderate')">Moderate (50-95%)</button>
+      <button class="filter-btn" onclick="filterTable('low')">Low (&lt;50%)</button>
+    </div>
+    <table id="detailTable">
+      <thead>
+        <tr>
+          <th onclick="sortTable(0)">Field</th>
+          <th onclick="sortTable(1)">Correct</th>
+          <th onclick="sortTable(2)">Incorrect</th>
+          <th onclick="sortTable(3)">v2 Missing</th>
+          <th onclick="sortTable(4)">Testable</th>
+          <th onclick="sortTable(5)" style="min-width:200px">Accuracy</th>
+          <th onclick="sortTable(6)">Tier</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <!-- Record Coverage -->
+  <div class="card" style="margin-bottom:24px">
+    <h2>Record Coverage Breakdown</h2>
+    <div style="height:80px"><canvas id="coverageChart"></canvas></div>
+  </div>
+
+</div>
+
+<div class="footer">
+  Researcher v2 Accuracy Report - Generated April 8, 2026 - 248.ai Internal
+</div>
+
+<script>
+const data = [
+  { field: 'State', correct: 909, incorrect: 0, missing: 0, testable: 909 },
+  { field: 'Zip Code', correct: 909, incorrect: 0, missing: 0, testable: 909 },
+  { field: 'Business Status', correct: 909, incorrect: 0, missing: 0, testable: 909 },
+  { field: 'Business Name', correct: 908, incorrect: 1, missing: 0, testable: 909 },
+  { field: 'Address', correct: 908, incorrect: 1, missing: 0, testable: 909 },
+  { field: 'Website', correct: 769, incorrect: 17, missing: 11, testable: 797 },
+  { field: 'City', correct: 866, incorrect: 0, missing: 43, testable: 909 },
+  { field: 'Is Franchise', correct: 846, incorrect: 63, missing: 0, testable: 909 },
+  { field: 'Has Loyalty', correct: 611, incorrect: 134, missing: 164, testable: 909 },
+  { field: 'Owner Names', correct: 430, incorrect: 84, missing: 136, testable: 650 },
+  { field: 'LinkedIn Full Name', correct: 94, incorrect: 1, missing: 50, testable: 145 },
+  { field: 'Owner LinkedIn URL', correct: 93, incorrect: 3, missing: 50, testable: 146 },
+  { field: 'Gift Card Provider', correct: 175, incorrect: 29, missing: 73, testable: 277 },
+  { field: 'Delivery Providers', correct: 568, incorrect: 50, missing: 291, testable: 909 },
+  { field: 'Pickup Providers', correct: 533, incorrect: 81, missing: 295, testable: 909 },
+  { field: 'POS Provider', correct: 234, incorrect: 112, missing: 77, testable: 423 },
+  { field: 'Loyalty Provider', correct: 135, incorrect: 40, missing: 87, testable: 262 },
+  { field: 'Negative Reviews', correct: 58, incorrect: 10, missing: 94, testable: 162 },
+  { field: 'Emails', correct: 251, incorrect: 244, missing: 414, testable: 909 },
+  { field: 'Has Gift Cards', correct: 0, incorrect: 0, missing: 909, testable: 909 },
+];
+
+data.forEach(d => {
+  d.accuracy = d.testable > 0 ? (d.correct / d.testable * 100) : 0;
+  d.tier = d.accuracy >= 95 ? 'High' : d.accuracy >= 50 ? 'Moderate' : 'Low';
+});
+
+data.sort((a, b) => b.accuracy - a.accuracy);
+
+function getBarColor(pct) {
+  if (pct >= 95) return '#00b894';
+  if (pct >= 75) return '#00cec9';
+  if (pct >= 50) return '#fdcb6e';
+  if (pct >= 25) return '#e17055';
+  return '#d63031';
+}
+
+function getTierBadge(tier) {
+  const cls = tier === 'High' ? 'badge-green' : tier === 'Moderate' ? 'badge-yellow' : 'badge-red';
+  return `<span class="badge ${cls}">${tier}</span>`;
+}
+
+function renderTable(filtered) {
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = filtered.map(d => `
+    <tr data-tier="${d.tier.toLowerCase()}">
+      <td><strong>${d.field}</strong></td>
+      <td>${d.correct}</td>
+      <td>${d.incorrect > 0 ? '<span style="color:#d63031;font-weight:600">' + d.incorrect + '</span>' : '0'}</td>
+      <td>${d.missing > 0 ? '<span style="color:#e17055;font-weight:600">' + d.missing + '</span>' : '0'}</td>
+      <td>${d.testable}</td>
+      <td>
+        <div class="bar-cell">
+          <div class="bar-bg"><div class="bar-fill" style="width:${d.accuracy}%;background:${getBarColor(d.accuracy)}"></div></div>
+          <div class="bar-pct">${d.accuracy.toFixed(1)}%</div>
+        </div>
+      </td>
+      <td>${getTierBadge(d.tier)}</td>
+    </tr>
+  `).join('');
+}
+
+renderTable(data);
+
+function filterTable(tier) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  if (tier === 'all') { renderTable(data); return; }
+  renderTable(data.filter(d => d.tier.toLowerCase() === tier));
+}
+
+let sortDir = {};
+function sortTable(col) {
+  const keys = ['field', 'correct', 'incorrect', 'missing', 'testable', 'accuracy', 'tier'];
+  const key = keys[col];
+  sortDir[key] = !(sortDir[key] || false);
+  const sorted = [...data].sort((a, b) => {
+    if (typeof a[key] === 'string') return sortDir[key] ? a[key].localeCompare(b[key]) : b[key].localeCompare(a[key]);
+    return sortDir[key] ? a[key] - b[key] : b[key] - a[key];
+  });
+  renderTable(sorted);
+}
+
+// Match Rate Chart
+const sorted = [...data].sort((a, b) => a.accuracy - b.accuracy);
+new Chart(document.getElementById('matchChart'), {
+  type: 'bar',
+  data: {
+    labels: sorted.map(d => d.field),
+    datasets: [{
+      label: 'Match Rate %',
+      data: sorted.map(d => d.accuracy),
+      backgroundColor: sorted.map(d => getBarColor(d.accuracy)),
+      borderRadius: 4,
+      barThickness: 18,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { max: 100, ticks: { callback: v => v + '%' }, grid: { color: '#f0f0f0' } },
+      y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+    }
+  }
+});
+
+// Tier Chart
+const tierCounts = { High: 0, Moderate: 0, Low: 0 };
+data.forEach(d => tierCounts[d.tier]++);
+new Chart(document.getElementById('tierChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['High (95%+)', 'Moderate (50-95%)', 'Low (<50%)'],
+    datasets: [{
+      data: [tierCounts.High, tierCounts.Moderate, tierCounts.Low],
+      backgroundColor: ['#00b894', '#fdcb6e', '#d63031'],
+      borderWidth: 0,
+      spacing: 2,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '65%',
+    plugins: {
+      legend: { position: 'bottom', labels: { padding: 16, font: { size: 12 } } }
+    }
+  }
+});
+
+// Coverage Chart
+new Chart(document.getElementById('coverageChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Record Coverage'],
+    datasets: [
+      { label: 'v2 Matched (909)', data: [909], backgroundColor: '#00b894', barThickness: 40 },
+      { label: 'No v2 Record (89)', data: [89], backgroundColor: '#d63031', barThickness: 40 },
+    ]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { position: 'right' } },
+    scales: {
+      x: { stacked: true, max: 998, grid: { color: '#f0f0f0' } },
+      y: { stacked: true, display: false }
+    }
+  }
+});
+</script>
+</body>
+</html>
